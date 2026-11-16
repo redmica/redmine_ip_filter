@@ -7,13 +7,17 @@ module RedmineIpFilter
     def self.included(base)
       base.send(:include, InstanceMethod)
       base.class_eval do
-        before_action :check_remote_ip
+        prepend_before_action :check_remote_ip
       end
     end
 
     module InstanceMethod
       def check_remote_ip
+        # user_setup normally refreshes settings, but IP filtering must run before authentication.
+        Setting.check_cache
         unless FilterRule.valid_access?(request.remote_ip)
+          User.current = nil
+          set_localization
           @project = nil
           @message = l(:notice_forbidden_access_from_your_ip, :ip => request.remote_ip)
           respond_to do |format|
